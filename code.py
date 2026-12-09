@@ -11,6 +11,7 @@ import displayio
 import i2cdisplaybus
 import terminalio
 import usb_hid
+import usb_cdc
 from adafruit_display_text import label
 import adafruit_displayio_ssd1306
 from adafruit_hid.keyboard import Keyboard
@@ -122,9 +123,9 @@ def press_combo(*keys):
 
 def open_linux_terminal():
     press_combo(Keycode.GUI, Keycode.T)
-    time.sleep(0.4)
+    time.sleep(0.5)
     press_combo(Keycode.CONTROL, Keycode.ALT, Keycode.T)
-    time.sleep(1.2)
+    time.sleep(2.0)
 
 def sync_time_for_os(target_os):
     if kbd is None or layout is None:
@@ -135,15 +136,15 @@ def sync_time_for_os(target_os):
         hint_lbl.text = "Syncing Linux..."
         status_lbl.text = "Syncing Linux..."
         open_linux_terminal()
-        cmd = 'for p in /dev/ttyACM*; do [ -c "$p" ] && stty -F "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date \'+\%Y-\%m-\%d \%H:\%M:\%S\')\\n" > "$p"; done; exit'
+        cmd = 'for p in /dev/ttyACM*; do [ -c "$p" ] && stty -F "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date "+%Y-%m-%d %H:%M:%S")\\n" > "$p"; done; exit'
         layout.write(cmd + "\n")
 
     elif target_os == "sync_win":
         hint_lbl.text = "Syncing Windows..."
         status_lbl.text = "Syncing Win..."
         press_combo(Keycode.WINDOWS, Keycode.R)
-        time.sleep(0.8)
-        cmd = 'powershell -NoP -W Hidden -C "$d=\'DT:\'+(Get-Date -Format \'yyyy-MM-dd HH:mm:ss\'); [System.IO.Ports.SerialPort]::GetPortNames() \vert{} \% { try {$p=New-Object System.IO.Ports.SerialPort $_,115200; $p.ReadTimeout=200; $p.WriteTimeout=200; $p.Open();$p.WriteLine($d);$p.Close() } catch {} }"'
+        time.sleep(0.9)
+        cmd = 'powershell -NoP -W Hidden -C "$d=\x27DT:\x27+(Get-Date -Format \x27yyyy-MM-dd HH:mm:ss\x27); [System.IO.Ports.SerialPort]::GetPortNames() | % { try { $p=New-Object System.IO.Ports.SerialPort $_,115200; $p.ReadTimeout=200; $p.WriteTimeout=200; $p.Open(); $p.WriteLine($d); $p.Close() } catch {} }"'
         layout.write(cmd + "\n")
 
     elif target_os == "sync_mac":
@@ -152,8 +153,8 @@ def sync_time_for_os(target_os):
         press_combo(Keycode.GUI, Keycode.SPACE)
         time.sleep(0.7)
         layout.write("Terminal\n")
-        time.sleep(1.3)
-        cmd = 'for p in /dev/cu.usbmodem*; do [ -e "$p" ] && stty -f "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date \'+\%Y-\%m-\%d \%H:\%M:\%S\')\\n" > "$p"; done; exit'
+        time.sleep(1.5)
+        cmd = 'for p in /dev/cu.usbmodem*; do [ -e "$p" ] && stty -f "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date "+%Y-%m-%d %H:%M:%S")\\n" > "$p"; done; exit'
         layout.write(cmd + "\n")
 
     hint_lbl.text = "PicoOps | Touch Menu"
@@ -199,36 +200,44 @@ def run_payload(idx):
         layout.write(item.get("cmd", "") + "\n")
         status_lbl.text = "Done!"
 
+# ডেডিকেটেড usb_cdc.data সিরিয়াল পোর্ট থেকে RTC সিঙ্ক রিসিভার
 serial_buf = ""
+def parse_time_line(line):
+    global time_synced
+    try:
+        now_tm = system_rtc.datetime
+        if line.startswith("DT:"):
+            d_part, t_part = line[3:].split(" ")
+            y, m, d = map(int, d_part.split("-"))
+            hh, mm, ss = map(int, t_part.split(":"))
+            system_rtc.datetime = time.struct_time((y, m, d, hh, mm, ss, 0, -1, -1))
+            time_synced = True
+            hint_lbl.text = "Time Synced!"
+            status_lbl.text = "Time Synced!"
+        elif line.startswith("T:"):
+            hh, mm, ss = map(int, line[2:].split(":"))
+            system_rtc.datetime = time.struct_time((now_tm.tm_year, now_tm.tm_mon, now_tm.tm_mday, hh, mm, ss, 0, -1, -1))
+            time_synced = True
+            hint_lbl.text = "Time Synced!"
+            status_lbl.text = "Time Synced!"
+    except Exception:
+        pass
+
 def check_serial_time():
-    global time_synced, serial_buf
-    while supervisor.runtime.serial_bytes_available:
-        ch = sys.stdin.read(1)
-        if ch in ("\n", "\r"):
-            line = serial_buf.strip()
-            serial_buf = ""
-            try:
-                now_tm = system_rtc.datetime
-                if line.startswith("DT:"):
-                    d_part, t_part = line[3:].split(" ")
-                    y, m, d = map(int, d_part.split("-"))
-                    hh, mm, ss = map(int, t_part.split(":"))
-                    system_rtc.datetime = time.struct_time((y, m, d, hh, mm, ss, 0, -1, -1))
-                    time_synced = True
-                    hint_lbl.text = "Time Synced!"
-                    status_lbl.text = "Time Synced!"
-                elif line.startswith("T:"):
-                    hh, mm, ss = map(int, line[2:].split(":"))
-                    system_rtc.datetime = time.struct_time((now_tm.tm_year, now_tm.tm_mon, now_tm.tm_mday, hh, mm, ss, 0, -1, -1))
-                    time_synced = True
-                    hint_lbl.text = "Time Synced!"
-                    status_lbl.text = "Time Synced!"
-            except Exception:
-                pass
-        else:
-            serial_buf += ch
-            if len(serial_buf) > 40:
+    global serial_buf
+    data_port = usb_cdc.data
+    if data_port is not None:
+        while data_port.in_waiting > 0:
+            ch = data_port.read(1).decode("utf-8", "ignore")
+            if ch in ("\n", "\r"):
+                line = serial_buf.strip()
                 serial_buf = ""
+                if line:
+                    parse_time_line(line)
+            else:
+                serial_buf += ch
+                if len(serial_buf) > 40:
+                    serial_buf = ""
 
 boot_time = time.monotonic()
 boot_sync_attempted = False
