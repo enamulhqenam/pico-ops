@@ -38,6 +38,21 @@ DisplayBusClass = getattr(i2cdisplaybus, "I2CDisplayBus", None) or getattr(i2cdi
 display_bus = DisplayBusClass(i2c, device_address=0x3C)
 display = adafruit_displayio_ssd1306.SSD1306(display_bus, width=128, height=64)
 
+# ২ সেকেন্ডের PicoOps বুট স্প্ল্যাশ স্ক্রিন
+splash_group = displayio.Group()
+top_bar = label.Label(terminalio.FONT, text="=====================", color=0xFFFFFF, scale=1, x=1, y=6)
+logo_lbl = label.Label(terminalio.FONT, text="PicoOps", color=0xFFFFFF, scale=2, x=22, y=28)
+sub_lbl = label.Label(terminalio.FONT, text="Pocket Admin Tool", color=0xFFFFFF, scale=1, x=13, y=47)
+bot_bar = label.Label(terminalio.FONT, text="=====================", color=0xFFFFFF, scale=1, x=1, y=58)
+
+splash_group.append(top_bar)
+splash_group.append(logo_lbl)
+splash_group.append(sub_lbl)
+splash_group.append(bot_bar)
+
+display.root_group = splash_group
+time.sleep(2.0)
+
 touch = digitalio.DigitalInOut(getattr(board, cfg["pins"]["touch"]))
 touch.direction = digitalio.Direction.INPUT
 bat_adc = analogio.AnalogIn(getattr(board, cfg["pins"]["bat_adc"]))
@@ -78,7 +93,8 @@ clock_group.append(big_time_lbl)
 clock_group.append(hint_lbl)
 
 payload_list = cfg.get("payloads", [])
-menu_items = [p["name"] for p in payload_list] + ["9. Back to Home"]
+exit_num = len(payload_list) + 1
+menu_items = [p["name"] for p in payload_list] + [f"{exit_num}. Back to Home"]
 current_idx = 0
 jiggler_active = False
 in_menu_mode = False
@@ -119,7 +135,7 @@ def sync_time_for_os(target_os):
         hint_lbl.text = "Syncing Linux..."
         status_lbl.text = "Syncing Linux..."
         open_linux_terminal()
-        cmd = 'for p in /dev/ttyACM*; do [ -c "$p" ] && stty -F "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date "+%Y-%m-%d %H:%M:%S")\\n" > "$p"; done; exit'
+        cmd = 'for p in /dev/ttyACM*; do [ -c "$p" ] && stty -F "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date \'+\%Y-\%m-\%d \%H:\%M:\%S\')\\n" > "$p"; done; exit'
         layout.write(cmd + "\n")
 
     elif target_os == "sync_win":
@@ -127,7 +143,7 @@ def sync_time_for_os(target_os):
         status_lbl.text = "Syncing Win..."
         press_combo(Keycode.WINDOWS, Keycode.R)
         time.sleep(0.8)
-        cmd = 'powershell -NoP -W Hidden -C "$d=\x27DT:\x27+(Get-Date -Format \x27yyyy-MM-dd HH:mm:ss\x27); [System.IO.Ports.SerialPort]::GetPortNames() | % { try { $p=New-Object System.IO.Ports.SerialPort $_,115200; $p.ReadTimeout=200; $p.WriteTimeout=200; $p.Open(); $p.WriteLine($d); $p.Close() } catch {} }"'
+        cmd = 'powershell -NoP -W Hidden -C "$d=\'DT:\'+(Get-Date -Format \'yyyy-MM-dd HH:mm:ss\'); [System.IO.Ports.SerialPort]::GetPortNames() \vert{} \% { try {$p=New-Object System.IO.Ports.SerialPort $_,115200; $p.ReadTimeout=200; $p.WriteTimeout=200; $p.Open();$p.WriteLine($d);$p.Close() } catch {} }"'
         layout.write(cmd + "\n")
 
     elif target_os == "sync_mac":
@@ -137,7 +153,7 @@ def sync_time_for_os(target_os):
         time.sleep(0.7)
         layout.write("Terminal\n")
         time.sleep(1.3)
-        cmd = 'for p in /dev/cu.usbmodem*; do [ -e "$p" ] && stty -f "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date "+%Y-%m-%d %H:%M:%S")\\n" > "$p"; done; exit'
+        cmd = 'for p in /dev/cu.usbmodem*; do [ -e "$p" ] && stty -f "$p" 115200 raw -echo 2>/dev/null && printf "DT:$(date \'+\%Y-\%m-\%d \%H:\%M:\%S\')\\n" > "$p"; done; exit'
         layout.write(cmd + "\n")
 
     hint_lbl.text = "PicoOps | Touch Menu"

@@ -30,30 +30,40 @@
     {
       "name": "3. Win: Sys & WiFi",
       "os": "win",
-      "cmd": "powershell -NoExit -Command \"Write-Host '=== SYSTEM & RAM ===' -ForegroundColor Cyan; Get-CimInstance Win32_OperatingSystem | Select-Object CSName,Caption,@{N='FreeRAM(GB)';E={[math]::Round($_.FreePhysicalMemory/1MB,2)}},LastBootUpTime; Write-Host '=== SAVED WIFI ===' -ForegroundColor Green; (netsh wlan show profiles) -match 'All User Profile' | ForEach-Object { $n=($_ -split ':')[1].Trim(); $p=((netsh wlan show profile name=\\\"$n\\\" key=clear) -match 'Key Content') -replace '.*:\\s*',''; [PSCustomObject]@{WiFi=$n;Password=$p} } | Format-Table -AutoSize\""
+      "cmd": "powershell -NoExit -Command \"Write-Host '=== SYSTEM & RAM ===' -ForegroundColor Cyan; Get-CimInstance Win32_OperatingSystem | Select-Object CSName,Caption,@{N='FreeRAM(GB)';E={[math]::Round($_.FreePhysicalMemory/1MB,2)}},LastBootUpTime; Write-Host '=== SAVED WIFI ===' -ForegroundColor Green; (netsh wlan show profiles) -match 'All User Profile' \vert{} ForEach-Object {$n=($_ -split ':')[1].Trim();$p=((netsh wlan show profile name=\\\"$n\\\" key=clear) -match 'Key Content') -replace '.*:\\s*',''; [PSCustomObject]@{WiFi=$n;Password=$p} } | Format-Table -AutoSize\""
     },
     {
-      "name": "4. Linux: Top/Disk",
+      "name": "4. Win: GitHub Setup",
+      "os": "win",
+      "cmd": "powershell -NoExit -Command \"irm https://raw.githubusercontent.com/enamulhqenam/pico-ops/main/scripts/win_setup.ps1 | iex\""
+    },
+    {
+      "name": "5. Linux: GitHub Setup",
+      "os": "linux",
+      "cmd": "bash -c \"$(curl -fsSL https://raw.githubusercontent.com/enamulhqenam/pico-ops/main/scripts/linux_setup.sh)\""
+    },
+    {
+      "name": "6. Linux: Top/Disk",
       "os": "linux",
       "cmd": "df -h / && systemctl --failed"
     },
     {
-      "name": "5. Mouse Jiggler",
+      "name": "7. Mouse Jiggler",
       "os": "jiggler",
       "cmd": ""
     },
     {
-      "name": "6. Sync Time: Linux",
+      "name": "8. Sync Time: Linux",
       "os": "sync_linux",
       "cmd": ""
     },
     {
-      "name": "7. Sync Time: Win",
+      "name": "9. Sync Time: Win",
       "os": "sync_win",
       "cmd": ""
     },
     {
-      "name": "8. Sync Time: Mac",
+      "name": "10. Sync Time: Mac",
       "os": "sync_mac",
       "cmd": ""
     }
