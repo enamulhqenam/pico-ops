@@ -40,7 +40,7 @@
     {
       "name": "5. Linux: GitHub Setup",
       "os": "linux",
-      "cmd": "bash -c \"$(curl -fsSL https://raw.githubusercontent.com/enamulhqenam/pico-ops/main/scripts/linux_setup.sh)\""
+      "cmd": "bash <(curl -fsSL https://raw.githubusercontent.com/enamulhqenam/pico-ops/main/scripts/linux_setup.sh)"
     },
     {
       "name": "6. Linux: Top/Disk",
