@@ -44,8 +44,12 @@ install_xampp() {
 }
 
 clone_repo() {
-    echo "[*] Cloning PicoOps to ~/pico-ops..."
-    git clone https://github.com/enamulhqenam/pico-ops.git "$HOME/pico-ops" 2>/dev/null \vert{}\vert{} (cd "$HOME/pico-ops" && git pull)
+    echo "[*] Syncing PicoOps Workspace in ~/pico-ops..."
+    if [ -d "$HOME/pico-ops/.git" ]; then
+        git -C "$HOME/pico-ops" pull
+    else
+        git clone https://github.com/enamulhqenam/pico-ops.git "$HOME/pico-ops"
+    fi
 }
 
 if [[ "$CHOICE" == *"5"* ]]; then
